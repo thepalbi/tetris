@@ -56,13 +56,10 @@ def main():
     model = models.__dict__[args.arch](pretrained=True)
     print("=> create sparse model")
     model = BlocksparseModel(model, configuration[args.arch].block_sizes, configuration[args.arch].pruning_rates, not args.no_shuffle)
-    if torch.cuda.device_count() > 1:
-        print("Let's use", torch.cuda.device_count(), "GPUs!")
-        model = nn.DataParallel(model)
-    model.cuda(0)
+    # Model stays on CPU
  
     # define loss function and optimizer
-    criterion = nn.CrossEntropyLoss().cuda()
+    criterion = nn.CrossEntropyLoss()
     optimizer = torch.optim.SGD(model.parameters(), args.lr, momentum=args.momentum, weight_decay=args.weight_decay)
 
     # optional resume from a checkpoint
@@ -78,7 +75,7 @@ def main():
         else:
             print("=> no checkpoint found at %s" % args.resume)
 
-    cudnn.benchmark = True
+    # cudnn.benchmark is only for GPU, skip for CPU
 
     # load data
     traindir = os.path.join(args.data, 'train')
@@ -137,8 +134,8 @@ def train(train_loader, model, criterion, optimizer, epoch):
 
     end = time.time()
     for i, (x, y) in enumerate(train_loader):
-        x = Variable(x.cuda())
-        y = Variable(y.cuda())
+        x = Variable(x)
+        y = Variable(y)
         y_ = model(x)
 
         loss = criterion(y_, y)
@@ -176,8 +173,8 @@ def validate(val_loader, model, criterion):
     with torch.no_grad():
         end = time.time()
         for i, (x, y) in enumerate(val_loader):
-            x = Variable(x.cuda())
-            y = Variable(y.cuda())
+            x = Variable(x)
+            y = Variable(y)
             y_ = model(x)
 
             loss = criterion(y_, y)
@@ -201,18 +198,22 @@ def validate(val_loader, model, criterion):
     return top1.avg
 
 
-def accuracy(output, target, topk=(1,)):
+def accuracy(output: torch.Tensor, target: torch.Tensor, topk=(1,)):
+    # output (bs, classes)
     with torch.no_grad():
         maxk = max(topk)
         batch_size = target.size(0)
-
+        # topk reduces along the last dimension, peeking the topk
+        # pred (bs, 1)
         _, pred = output.topk(maxk, 1, True, True)
+        # pred (1, bs)
         pred = pred.t()
+        # target.view(1, -1) (1, 64)
         correct = pred.eq(target.view(1, -1).expand_as(pred))
 
         res = []
         for k in topk:
-            correct_k = correct[:k].view(-1).float().sum(0, keepdim=True)
+            correct_k = correct[:k].reshape(-1).float().sum(0, keepdim=True)
             res.append(correct_k.mul_(100.0 / batch_size))
         return res
 

@@ -5,7 +5,7 @@ from torch.nn.parameter import Parameter
 from torch.nn import functional as F
 import numpy as np
 
-from compress import blocksparse, blocksparse_cpu
+from compress import blocksparse
 
 __all__ = ['BlocksparseConv', 'BlocksparseLinear']
 

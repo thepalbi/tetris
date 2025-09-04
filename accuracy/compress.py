@@ -30,7 +30,7 @@ def blocksparse(X, block_sizes, pruning_rate, shuffle=True):
         (tuple[tuple[int]], np.ndarray): shuffle orders and mask
     """
     ## prepare
-    X = torch.abs(X).cuda()
+    X = torch.abs(X)
 
     dim_sizes = X.size() 
     num_dims = len(dim_sizes)
@@ -51,8 +51,8 @@ def blocksparse(X, block_sizes, pruning_rate, shuffle=True):
         # choose the blocks to be pruned
         block_mask = torch.zeros_like(block_sums)
         if num_pruned_blocks > 0:
-            block_mask[np.unravel_index(block_sums.view(-1).sort()[1][:num_pruned_blocks], dims=block_nums)] = 1
-        mask = (block_mask[tuple([slice(None), None] * num_dims)] * torch.ones(*block_sizes).cuda()[tuple([None, slice(None)] * num_dims)]).view(*dim_sizes)
+            block_mask[np.unravel_index(block_sums.view(-1).sort()[1][:num_pruned_blocks], shape=block_nums)] = 1
+        mask = (block_mask[tuple([slice(None), None] * num_dims)] * torch.ones(*block_sizes)[tuple([None, slice(None)] * num_dims)]).view(*dim_sizes)
 
         prev_pruned_sum = (X * mask).sum()
         print("==> E-step: pruned sum is %f" % prev_pruned_sum)
@@ -122,5 +122,4 @@ def blocksparse(X, block_sizes, pruning_rate, shuffle=True):
     for axis in range(num_dims):
         mask[tuple(orders[dim] if dim == axis else slice(None) for dim in range(num_dims))] = mask.clone()
     mask = mask.cpu()
-    torch.cuda.empty_cache()
     return orders, 1 - mask
