@@ -51,7 +51,7 @@ def blocksparse(X, block_sizes, pruning_rate, shuffle=True):
         # choose the blocks to be pruned
         block_mask = torch.zeros_like(block_sums)
         if num_pruned_blocks > 0:
-            block_mask[np.unravel_index(block_sums.view(-1).sort()[1][:num_pruned_blocks], dims=block_nums)] = 1
+            block_mask[np.unravel_index(block_sums.view(-1).sort()[1][:num_pruned_blocks], shape=block_nums)] = 1
         mask = (block_mask[tuple([slice(None), None] * num_dims)] * torch.ones(*block_sizes).cuda()[tuple([None, slice(None)] * num_dims)]).view(*dim_sizes)
 
         prev_pruned_sum = (X * mask).sum()
@@ -100,10 +100,10 @@ def blocksparse(X, block_sizes, pruning_rate, shuffle=True):
                 G_maxes_v[indices], G_maxes_i[indices] = torch.max(G[indices, :], -1)
                 indices = (G_maxes_v < G[:, i])
                 G_maxes_v[indices] = G[indices, i]
-                G_maxes_i[indices] = i
+                G_maxes_i[indices] = i.clone()
                 indices = (G_maxes_v < G[:, j])
                 G_maxes_v[indices] = G[indices, j]
-                G_maxes_i[indices] = j
+                G_maxes_i[indices] = j.clone()
                 G_max_v, G_max_i = torch.max(G_maxes_v, -1)
                 i, j = G_max_i, G_maxes_i[G_max_i]
             
